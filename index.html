@@ -98,11 +98,26 @@ table.st th{background:var(--tint);font-size:13px}
   display:flex;align-items:center;justify-content:center;font-size:64px;font-weight:700;font-variant-numeric:tabular-nums}
 .roll.spin{animation:shake .25s infinite}
 @keyframes shake{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+/* khung bài nói + tạm dừng (10/12) */
+details.khung{margin-top:12px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:6px 10px}
+details.khung summary{font-weight:700;font-size:14px;cursor:pointer;color:var(--red)}
+details.khung table{width:100%;border-collapse:separate;border-spacing:0 4px;margin-top:6px}
+details.khung td{vertical-align:top;padding:4px 8px;font-size:13px;line-height:1.55}
+details.khung td.kp{color:#fff;font-weight:700;border-radius:6px;width:92px;text-align:center;white-space:nowrap}
+details.khung td.kp small{display:block;font-weight:400;font-size:11px;opacity:.9}
+details.khung .kn{color:var(--muted);font-size:12px}
+details.khung .kd{font-weight:500}
+details.khung .kc{margin:4px 0 2px;font-size:12px;color:var(--brown)}
+.daolo{font-size:14px;color:var(--brown);background:var(--tint);border-radius:8px;padding:6px 10px;margin-top:6px}
+.pausebox{background:#FFF3D9;color:#8A6411;border-radius:8px;padding:8px 12px;margin:8px 0;font-weight:700}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.ctlrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:8px 0}
 @media (max-width:640px){
   .clock{font-size:54px}.theme{font-size:17px}
   .crit{grid-template-columns:1fr}
   .topics,.grid2{grid-template-columns:1fr}
   .map{font-size:10px}
+  details.khung td.kp{width:70px}
 }
 </style>
 </head>
@@ -121,19 +136,101 @@ table.st th{background:var(--tint);font-size:13px}
 <script>
 /* ─────────────────────────── CÀI ĐẶT ───────────────────────────
    Dán link /exec của Apps Script vào giữa hai dấu nháy dưới đây. */
-const API_URL = 'https://script.google.com/macros/s/AKfycbxeFf3lkgIGNmVuG_76FpYyXrb-hGhXWUQnrcBCxu9cadSvZT2pr_hG3wNn4Bq9g9xn/exec';
+const API_URL = 'DAN_LINK_EXEC_VAO_DAY';
 // Tên khóa lưu đăng nhập — khác trang ghi âm trên lớp để hai trang không đè lên nhau
 const KEY_HS = 'spk_tl_hs', KEY_GV = 'spk_tl_gv';
 /* ─────────────────────────────────────────────────────────────── */
 
-const CRIT = [
-  ['導入', '前置き・意見・理由の数'],
-  ['理由', '違う角度・中心文がはっきり'],
-  ['中身', '例や経験などで、理由がよくわかる'],
-  ['反対意見', '確かに → しかし → 支える'],
-  ['結論・時間', '4:00ごろに結論、5分以内'],
+/* Dạng đề: trang tự nhận dạng từ nội dung đề rồi đổi bản đồ 5 phần, KHUNG BÀI NÓI (đạo lộ) và 5 tiêu chí nghe chéo.
+   Thứ tự kiểm tra: từ trên xuống; dạng cuối cùng (賛成・反対) là mặc định.
+   parts: [tên phần, giây bắt đầu, màu] · khung: [nội dung phần, đạo lộ] theo đúng thứ tự parts (lấy từ phiếu học sinh) */
+const TYPES = [
+  { id: 'meritto', ten: 'メリット・デメリット', match: /良い点と問題点|利点と(問題点|欠点)|メリット|デメリット/,
+    parts: [['導入', 0, 'var(--sky)'], ['良い点', 30, 'var(--olive)'], ['問題点', 105, 'var(--amber)'], ['比べて判断', 180, 'var(--plum)'], ['結論', 240, 'var(--red)']],
+    khung: [
+      ['前置き → 意見（どちらが大きい？）→ 予告（順番）', 'では、始めます。〜には、良い点も問題点もあります。結論から言うと、私は、〜、〜のほうが大きいと考えます。良い点と問題点を一つずつ述べてから、私の考えを説明します。'],
+      ['入口（中心文）→ 中身（説明・例）→ 出口', 'まず、良い点は、〜ことです。……つまり、〜のです。'],
+      ['入口（中心文）→ 中身（だれが、どう困る？）→ 出口', '次に、問題点は、〜ことです。……このように、〜のです。'],
+      ['比べる → 認める → 答える（中心文）→ 支える', 'では、この二つを比べると、どうでしょうか。確かに、〜。しかし、〜。例えば、〜。'],
+      ['まとめ → あいさつ', '以上のことから、私は、〜と考えます。〜うえに、〜からです。以上で発表を終わります。ご清聴ありがとうございました。'],
+    ],
+    chu: '導入で「どちらが大きいか」を必ず言う。比べて判断は A 比べる／B 解決する（迷ったら B）。しかしのあと、立場を変えない。',
+    crit: [
+      ['導入', 'どちらが大きいか（意見）・順番の予告'],
+      ['良い点', '中心文がはっきり・説明や例でよくわかる'],
+      ['問題点', '中心文がはっきり・だれが、どう困るか'],
+      ['比べて判断', '確かに → しかし → 例えば・立場が変わらない'],
+      ['結論・時間', '新しい点がない・5分以内'],
+    ] },
+  { id: 'kotowaza', ten: 'ことわざ・格言', match: /ことわざ|格言/,
+    parts: [['導入', 0, 'var(--sky)'], ['理由①', 40, 'var(--olive)'], ['理由②', 120, 'var(--amber)'], ['＋α', 200, 'var(--plum)'], ['結論', 240, 'var(--red)']],
+    khung: [
+      ['ことわざ → 意味（自分のことばで）→ 意見 → 予告', 'では、始めます。「〜」ということわざ（格言）があります。〜という意味です。結論から言うと、私は、このことわざのとおり、〜と考えます。理由は二つあります。'],
+      ['入口（中心文）→ 中身 → 出口', 'まず、一つ目の理由は、〜からです。……つまり、〜のです。'],
+      ['入口（中心文）→ 中身 → 出口', '次に、二つ目の理由は、〜からです。……このように、〜のです。'],
+      ['予想 → 認める → 答える（中心文）※思いついたら', '一方で、〜という意見もあるでしょう。確かに、〜。しかし、〜。'],
+      ['まとめ → あいさつ', '以上のことから、私は、「〜」ということわざのとおり、〜と考えます。〜うえに、〜からです。以上で発表を終わります。ご清聴ありがとうございました。'],
+    ],
+    chu: '理由の出口と結論で、ことわざにもどる。反対意見を入れないときは、理由①②の中身を少し長くする。',
+    crit: [
+      ['導入', 'ことわざ・意味（自分のことば）・意見・理由の数'],
+      ['理由', '違う角度・中心文がはっきり'],
+      ['中身', '経験や例で、理由がよくわかる'],
+      ['ことわざ', '理由や結論が、ことわざにもどっている'],
+      ['結論・時間', '新しい理由がない・5分以内'],
+    ] },
+  { id: 'ryoron', ten: '両論', match: /という意見と、|両方の意見/,
+    parts: [['導入', 0, 'var(--sky)'], ['意見A', 30, 'var(--olive)'], ['意見B', 90, 'var(--amber)'], ['私の考え', 150, 'var(--plum)'], ['結論', 240, 'var(--red)']],
+    khung: [
+      ['二つの意見を紹介 → 自分の立場 → 予告', 'では、始めます。〜については、「〜」という意見と、「〜」という意見があります。結論から言うと、私は、〜という意見に賛成です。まず二つの意見をそれぞれ説明して、そのあとで私の考えを述べます。'],
+      ['その人の考え（中心文）→ 理由・例 → まとめ', 'まず、〜という意見の人は、〜と考えています。……このように、この意見は、〜を大切にしている考え方です。'],
+      ['その人の考え（中心文）→ 理由・例 → まとめ', '一方、〜という意見の人は、〜と考えています。……このように、この意見は、〜を大切にしている考え方です。'],
+      ['立場 → 自分の理由（中心文）→ 例 → 確かに・しかし', 'では、私はどう考えるかというと、（私は）〜という意見に賛成です。なぜなら、〜からです。例えば、〜。確かに、〜。しかし、〜。'],
+      ['まとめ → あいさつ', '以上のことから、私は、〜と考えます。〜うえに、〜からです。以上で発表を終わります。ご清聴ありがとうございました。'],
+    ],
+    chu: '意見A・Bでは「私は」と言わない。A・Bは約1分ずつ、「私の考え」が一番長い（約1分30秒）。理由はA・Bのくり返しにしない。',
+    crit: [
+      ['導入', '二つの意見・自分の立場・予告'],
+      ['意見A', '「〜と考えています」で、その人の立場から説明'],
+      ['意見B', '意見Aと同じくらいの長さ・かたよらない'],
+      ['私の考え', '自分の理由（中心文）・例・確かに → しかし'],
+      ['結論・時間', '新しい点がない・5分以内'],
+    ] },
+  { id: 'sanpi', ten: '賛成・反対', match: /[\s\S]*/,
+    parts: [['導入', 0, 'var(--sky)'], ['理由①', 30, 'var(--olive)'], ['理由②', 105, 'var(--amber)'], ['反対意見', 180, 'var(--plum)'], ['結論', 240, 'var(--red)']],
+    khung: [
+      ['前置き → 意見 → 予告（理由の数）', 'では、始めます。……結論から言うと、私は〜と考えます。理由は二つあります。'],
+      ['入口（中心文）→ 中身 → 出口', 'まず、一つ目の理由は、〜からです。……つまり、〜のです。'],
+      ['入口（中心文）→ 中身 → 出口', '次に、二つ目の理由は、〜からです。……このように、〜のです。'],
+      ['予想 → 認める → 答える（中心文）→ 支える', '一方で、〜という意見もあるでしょう。確かに、〜。しかし、〜。例えば、〜。'],
+      ['まとめ → あいさつ', '以上のことから、私は〜と考えます。〜うえに、〜からです。以上で発表を終わります。ご清聴ありがとうございました。'],
+    ],
+    chu: '理由①と理由②は違う角度から。予告は理由の数だけ。しかしのあと、立場を変えない。',
+    crit: [
+      ['導入', '前置き・意見・理由の数'],
+      ['理由', '違う角度・中心文がはっきり'],
+      ['中身', '例や経験などで、理由がよくわかる'],
+      ['反対意見', '確かに → しかし → 支える'],
+      ['結論・時間', '4:00ごろに結論、5分以内'],
+    ] },
 ];
-const PARTS = [['導入', 0, 'var(--sky)'], ['理由①', 30, 'var(--olive)'], ['理由②', 105, 'var(--amber)'], ['反対意見', 180, 'var(--plum)'], ['結論', 240, 'var(--red)']];
+let PARTS, CRIT, KHUNG, LOAI;
+function setType(de) {
+  const t = TYPES.find(x => x.match.test(String(de || ''))) || TYPES[TYPES.length - 1];
+  PARTS = t.parts; CRIT = t.crit; KHUNG = t.khung; LOAI = t; return t;
+}
+setType('');
+// Khung bài nói: bảng 5 phần (thời gian · nội dung · đạo lộ) — hiện trong giờ chuẩn bị
+function khungHtml() {
+  const ps = PARTS;   // luôn hiện đủ 5 phần, mốc thời gian theo bài 5 phút
+  return `<details class="khung" open><summary>${esc(LOAI.ten)}のスピーチ：話し方（5つの部分）</summary>
+    <table>${ps.map((p, i) => `<tr>
+      <td class="kp" style="background:${p[2]}">${p[0]}<small>${mmss(p[1])}–${mmss(i + 1 < ps.length ? ps[i + 1][1] : 280)}</small></td>
+      <td><div class="kn">${esc(KHUNG[i][0])}</div><div class="kd">${esc(KHUNG[i][1])}</div></td></tr>`).join('')}</table>
+    <p class="kc">★ ${esc(LOAI.chu)}</p></details>`;
+}
+// Đạo lộ của phần đang nói — hiện dưới dòng 「いま：…」 khi ghi âm
+function daoLoAt(s) { let k = 0; PARTS.forEach((x, i) => { if (s >= x[1]) k = i; }); return KHUNG[k][1]; }
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -273,7 +370,7 @@ function showGvLogin() {
 function logout() { store.del(KEY_HS); store.del(KEY_GV); showLogin(); }
 
 /* ─────────────────────────── micro + ghi âm ─────────────────────────── */
-const M = { stream: null, ctx: null, an: null, rec: null, chunks: [], t0: 0, mime: '', meterEl: null, raf: 0, wake: null };
+const M = { stream: null, ctx: null, an: null, rec: null, chunks: [], t0: 0, mime: '', meterEl: null, raf: 0, wake: null, pausedMs: 0, pauseAt: 0 };
 async function getMic() {
   if (M.stream && M.stream.active) return M.stream;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('このブラウザでは録音できません。ChromeかSafariの最新版を使ってください。');
@@ -313,12 +410,30 @@ function startRec() {
   M.rec = new MediaRecorder(M.stream, opts);
   M.chunks = []; M.mime = M.rec.mimeType || mime || 'audio/webm';
   M.rec.ondataavailable = e => { if (e.data && e.data.size) M.chunks.push(e.data); };
-  M.rec.start(1000); M.t0 = Date.now();
+  M.rec.start(1000); M.t0 = Date.now(); M.pausedMs = 0; M.pauseAt = 0;
+}
+// Đang ghi âm (kể cả đang tạm dừng ghi)?
+function recActive() { return !!(M.rec && M.rec.state !== 'inactive'); }
+function recSecs() { return (Date.now() - M.t0 - M.pausedMs - (M.pauseAt ? Date.now() - M.pauseAt : 0)) / 1000; }
+function pauseRec() {
+  if (!M.rec || M.rec.state !== 'recording') return;
+  try { M.rec.pause(); M.pauseAt = Date.now(); } catch (e) {}
+}
+function resumeRec() {
+  if (!M.rec || M.rec.state !== 'paused') return;
+  try { M.rec.resume(); } catch (e) {}
+  if (M.pauseAt) { M.pausedMs += Date.now() - M.pauseAt; M.pauseAt = 0; }
+}
+// Bỏ bản ghi đang dở (làm lại) — không nộp
+function abortRec() {
+  try { if (M.rec && M.rec.state !== 'inactive') { M.rec.ondataavailable = null; M.rec.onstop = null; M.rec.stop(); } } catch (e) {}
+  M.rec = null; M.chunks = []; M.pauseAt = 0; M.pausedMs = 0;
 }
 function stopRec() {
   return new Promise(ok => {
     if (!M.rec || M.rec.state === 'inactive') return ok(null);
-    M.rec.onstop = () => ok({ blob: new Blob(M.chunks, { type: M.mime }), giay: (Date.now() - M.t0) / 1000 });
+    const giay = recSecs();
+    M.rec.onstop = () => ok({ blob: new Blob(M.chunks, { type: M.mime }), giay });
     M.rec.stop();
   });
 }
@@ -330,26 +445,35 @@ function stopMedia() {
 }
 async function keepAwake() { try { if ('wakeLock' in navigator && !M.wake) M.wake = await navigator.wakeLock.request('screen'); } catch (e) {} }
 window.addEventListener('beforeunload', e => {
-  if ((M.rec && M.rec.state === 'recording') || S.uploading) { e.preventDefault(); e.returnValue = ''; }
+  if (recActive() || S.uploading) { e.preventDefault(); e.returnValue = ''; }
 });
 
 /* ─────────────────────────── HỌC SINH ─────────────────────────── */
-const S = { tab: 'speech', st: null, phase: '', done: null, uploading: false, finishing: false, rolling: false, autoFor: '' };
+const S = { tab: 'speech', st: null, phase: '', done: null, uploading: false, finishing: false, rolling: false, autoFor: '', resetting: false, actAt: 0, ctlKey: '', note: '', tabsKey: '' };
 function hsCred() { return store.get(KEY_HS) || {}; }
 function startStudent() {
   const c = hsCred();
   setWho(`${esc(c.ten)} さん<button id="lo">ログアウト</button>`);
-  $('#lo').onclick = () => { if (!S.uploading && !(M.rec && M.rec.state === 'recording')) logout(); };
+  $('#lo').onclick = () => { if (!S.uploading && !recActive()) logout(); };
   hsTab('speech');
+}
+// Tab "みんなの録音" chỉ hiện khi cô mở nghe chéo
+function hsTabsList() {
+  return [['speech', 'スピーチ']].concat(S.st && S.st.moNghe ? [['peers', 'みんなの録音']] : []).concat([['mine', '自分の記録']]);
+}
+function hsTabsRefresh() {
+  const k = hsTabsList().map(x => x[0]).join();
+  if (k !== S.tabsKey) { S.tabsKey = k; setTabs(hsTabsList(), S.tab, hsTab); }
 }
 function hsTab(k) {
   if (k !== 'speech' && (busy() || ['prep', 'speak'].includes(S.phase))) return alert('スピーチが終わってから見てください。');
   S.tab = k;
-  setTabs([['speech', 'スピーチ'], ['mine', '自分の記録']], k, hsTab);
+  S.tabsKey = hsTabsList().map(x => x[0]).join();
+  setTabs(hsTabsList(), k, hsTab);
   clearTimers();
-  if (k === 'speech') hsSpeech(); else hsMine();
+  if (k === 'speech') hsSpeech(); else if (k === 'peers') hsPeers(); else hsMine();
 }
-function busy() { return S.uploading || S.finishing || S.rolling || (M.rec && M.rec.state === 'recording'); }
+function busy() { return S.uploading || S.finishing || S.rolling || S.resetting || recActive(); }
 
 /* --- スピーチ --- */
 async function hsSpeech() {
@@ -357,39 +481,47 @@ async function hsSpeech() {
   S.phase = '';
   await hsPoll(true);
   every(250, hsRender);
-  every(20000, () => { if (['idle', 'late', 'broken'].includes(S.phase)) hsPoll(); });
+  every(20000, () => { if (['idle', 'late', 'broken', 'done'].includes(S.phase)) hsPoll(); });
 }
 async function hsPoll(first) {
+  const t = Date.now();
   try {
     const r = await api('trangThai', hsCred());
+    if (!first && t < S.actAt) return;
     S.st = r;
     if (first) S.phase = '';
     const c = $('#leftInfo'); if (c) c.innerHTML = leftHtml();
+    hsTabsRefresh();
   } catch (e) {
     if (/PIN/.test(e.message)) return logout();
     if (first) app.innerHTML = `<div class="card"><div class="msg ng">${esc(e.message)}</div></div>`;
   }
 }
+// Số giây đã trôi qua kể từ lúc bốc đề, không tính thời gian tạm dừng
+function effS(b) { const t = now(); return (t - b.nhanDe - (b.dungTong || 0) - (b.dungLuc ? t - b.dungLuc : 0)) / 1000; }
 function phaseOf() {
   const r = S.st; if (!r) return 'load';
   if (S.uploading || S.finishing) return 'upload';
+  if (S.resetting) return 'reset';
   if (S.rolling) return 'roll';
   if (S.done) return S.done.ok ? 'done' : 'failed';
   const b = r.bai;
   if (!b) return 'idle';
-  if (M.rec && M.rec.state === 'recording') return 'rec';
+  setType(b.de);
+  if (recActive()) return 'rec';
   if (b.trangThai === 'dang-noi') return 'broken';
-  const prepEnd = b.nhanDe + b.prepS * 1000;
-  if (now() < prepEnd) return 'prep';
-  if (now() < prepEnd + 60000) return 'speak';   // vừa hết giờ chuẩn bị → tự ghi âm
-  return 'late';                                   // quay lại trang khi đã hết giờ chuẩn bị từ lâu
+  const e = effS(b);
+  if (e < b.prepS) return 'prep';
+  if (e < b.prepS + 60) return 'speak';   // vừa hết giờ chuẩn bị → tự ghi âm
+  return 'late';                          // quay lại trang khi đã hết giờ chuẩn bị từ lâu
 }
 function partAt(s) { let p = PARTS[0][0]; PARTS.forEach(x => { if (s >= x[1]) p = x[0]; }); return p; }
 function mapHtml(tot) {
   return `<div class="map">${PARTS.map(p => `<div style="background:${p[2]}">${p[0]}<br>${mmss(Math.min(p[1], tot))}〜</div>`).join('')}</div>`;
 }
 function themeHtml(b) {
-  return `<div class="muted">${b.lan ? b.lan + '回目' : ''}</div>
+  const t = setType(b.de);
+  return `<div class="muted">${b.lan ? b.lan + '回目　｜　' : ''}${esc(t.ten)}</div>
     <div class="theme"><span class="theme-no">テーマ ${b.deSo}</span><br>${esc(b.de)}</div>`;
 }
 function leftHtml() {
@@ -397,24 +529,64 @@ function leftHtml() {
   return `今のサイクル（${r.vong}周目）：のこり <b>${r.conLai}</b> / ${r.tong} テーマ。
     同じテーマは、ぜんぶ終わるまで出ません。`;
 }
+function noteHtml() { const n = S.note; S.note = ''; return n ? `<div class="msg">${esc(n)}</div>` : ''; }
 function hsRender() {
   const ph = phaseOf();
-  if (ph !== S.phase) { S.phase = ph; hsDraw(ph); }
+  if (ph !== S.phase) { S.phase = ph; S.ctlKey = ''; hsDraw(ph); }
   const b = S.st && S.st.bai;
   if (!b) return;
-  const prepEnd = b.nhanDe + b.prepS * 1000;
+  setType(b.de);
   if (ph === 'prep') {
-    const left = (prepEnd - now()) / 1000;
+    const left = b.prepS - effS(b);
     const c = $('#clk'); if (c) { c.textContent = mmss(Math.ceil(left)); c.className = 'clock' + (left < 30 ? ' hot' : left < 60 ? ' warn' : ''); }
   }
-  if (ph === 'speak' && S.autoFor !== b.id) { S.autoFor = b.id; hsAutoStart(); }
+  if (ph === 'speak' && S.autoFor !== b.id + ':' + b.nhanDe) { S.autoFor = b.id + ':' + b.nhanDe; hsAutoStart(); }
   if (ph === 'rec') {
-    const el = (Date.now() - M.t0) / 1000;
+    const el = recSecs();
     const c = $('#clk'); if (c) { c.textContent = mmss(el); c.className = 'clock' + (b.speakS - el < 30 ? ' hot' : b.speakS - el < 60 ? ' warn' : ''); }
     const f = $('#fill'); if (f) f.style.width = Math.min(100, el / b.speakS * 100) + '%';
     const np = $('#nowpart'); if (np) np.textContent = 'いま：' + partAt(el);
+    const dl = $('#daolo'); if (dl) dl.textContent = daoLoAt(el);
     if (el >= b.speakS) hsFinish();
   }
+  if (ph === 'prep' || ph === 'rec') hsCtl(ph, b);
+}
+// Nút 一時停止 / 再開 / やり直す — chỉ hiện khi cô cho phép (Cài đặt → "Cho phép dừng / làm lại")
+function hsCtl(ph, b) {
+  const ok = !!(S.st && S.st.choPhep);
+  const dung = ph === 'prep' ? !!b.dungLuc : !!(M.rec && M.rec.state === 'paused');
+  const key = [ph, dung, ok].join('|');
+  if (key === S.ctlKey) return; S.ctlKey = key;
+  const pb = $('#pauseBox');
+  if (pb) { pb.classList.toggle('hide', !dung); pb.textContent = '⏸ 一時停止中です。「再開」を押すと、続きから始まります。'; }
+  const box = $('#ctl'); if (!box) return;
+  if (!ok) { box.innerHTML = ''; return; }
+  box.innerHTML = `<button class="btn sub" data-c="dung">${dung ? '▶ 再開' : '⏸ 一時停止'}</button>
+    <button class="btn sub" data-c="lai">${ph === 'prep' ? '↺ 準備をやり直す' : '↺ 録音をやり直す'}</button>`;
+  box.querySelector('[data-c=dung]').onclick = () => hsAct('dung', ph);
+  box.querySelector('[data-c=lai]').onclick = () => hsAct('lai', ph);
+}
+async function hsAct(kind, ph) {
+  const b = S.st && S.st.bai; if (!b) return;
+  if (ph === 'rec') {                                       // lúc đang nói: dừng / làm lại ngay trên máy
+    if (kind === 'dung') { if (M.rec && M.rec.state === 'paused') resumeRec(); else pauseRec(); S.ctlKey = ''; return; }
+    if (!confirm('今の録音をやめて、もう一度最初から話しますか？（今の録音は提出されません）')) return;
+    abortRec(); S.note = 'もう一度、最初から録音しています。';
+    return hsStart();
+  }
+  if (kind === 'dung') {                                    // lúc chuẩn bị: lưu trên máy chủ để tải lại trang vẫn đúng giờ
+    const dung = !b.dungLuc;
+    S.actAt = Date.now(); S.ctlKey = '';
+    if (dung) b.dungLuc = now(); else { b.dungTong = (b.dungTong || 0) + (now() - b.dungLuc); b.dungLuc = 0; }
+    try { const r = await api('hsDung', Object.assign({ baiId: b.id, dung }, hsCred())); S.actAt = Date.now(); if (S.st.bai && S.st.bai.id === b.id) S.st.bai = r.bai; S.ctlKey = ''; }
+    catch (e) { alert(e.message); S.actAt = 0; hsPoll(); }
+    return;
+  }
+  if (!confirm('準備時間を最初からやり直しますか？（テーマは同じです）')) return;
+  S.resetting = true; S.actAt = Date.now();
+  try { const r = await api('hsLamLai', Object.assign({ baiId: b.id }, hsCred())); S.actAt = Date.now(); S.st.bai = r.bai; }
+  catch (e) { alert(e.message); S.actAt = 0; await hsPoll(); }
+  S.resetting = false; S.phase = '';
 }
 function hsDraw(ph) {
   const r = S.st, b = r && r.bai;
@@ -444,9 +616,10 @@ function hsDraw(ph) {
       ${themeHtml(b)}
       <div class="phase" style="margin-top:14px">準備時間（のこり）</div>
       <div class="clock" id="clk">--:--</div>
+      <div class="pausebox hide" id="pauseBox"></div>
       <p>キーワードだけ紙に書きましょう。準備が終わると、<b>自動で録音が始まります</b>（${mmss(b.speakS)}）。</p>
-      ${mapHtml(b.speakS)}
-      <div style="margin-top:14px"><button class="btn sub" id="early">準備ができた → 今すぐ話し始める</button></div>
+      <div class="ctl"><button class="btn sub" id="early">準備ができた → 今すぐ話し始める</button><span id="ctl" style="display:contents"></span></div>
+      ${khungHtml(b.speakS)}
     </div>
     <div class="card">${micTestHtml(true)}</div>`;
     $('#early').onclick = () => { if (confirm('準備を終わって、録音を始めますか？')) hsStart(); };
@@ -464,17 +637,22 @@ function hsDraw(ph) {
     wireUpload();
   } else if (ph === 'rec') {
     app.innerHTML = `<div class="card">
+      ${noteHtml()}
       ${themeHtml(b)}
       <div class="phase" style="margin-top:14px"><span class="rec-dot"></span>録音中</div>
       <div class="clock" id="clk">0:00</div>
+      <div class="pausebox hide" id="pauseBox"></div>
       <div class="meter"><i></i></div>
       ${barHtml(b.speakS)}
       <div class="nowpart" id="nowpart"></div>
-      <div style="margin-top:16px"><button class="btn sub" id="endBtn">スピーチを終わる</button></div>
+      <div class="daolo" id="daolo"></div>
+      <div class="ctl"><button class="btn sub" id="endBtn">スピーチを終わる</button><span id="ctl" style="display:contents"></span></div>
     </div>`;
     $('#endBtn').onclick = () => { if (confirm('スピーチを終わって、提出しますか？')) hsFinish(); };
-  } else if (ph === 'upload') {
-    app.innerHTML = `<div class="card"><h2>提出しています…</h2><p class="muted">このページを閉じないでください。</p></div>`;
+  } else if (ph === 'upload' || ph === 'reset') {
+    app.innerHTML = ph === 'upload'
+      ? `<div class="card"><h2>提出しています…</h2><p class="muted">このページを閉じないでください。</p></div>`
+      : `<div class="card"><h2>やり直しの準備をしています…</h2></div>`;
   } else if (ph === 'failed') {
     app.innerHTML = `<div class="card">
       <div class="msg ng">提出できませんでした：${esc(S.done.err || '')}</div>
@@ -486,16 +664,19 @@ function hsDraw(ph) {
     $('#retry').onclick = () => hsUpload(S.done.blob, S.done.giay, S.done.baiId);
   } else if (ph === 'done') {
     const d = S.done;
+    if (d.bai) setType(d.bai.de);
     app.innerHTML = `<div class="card">
       ${d.bai ? themeHtml(d.bai) : ''}
       <div class="msg ok">提出しました（${mmss(d.giay)}）。おつかれさまでした！</div>
       ${d.url ? `<audio controls src="${d.url}"></audio>` : ''}
-      <p class="muted">自分の録音を聞いて、「導入・理由・反対意見・結論」がはっきりしているか確認しましょう。先生のコメントは「自分の記録」に出ます。</p>
-      <div class="inline"><button class="btn" id="next">次のテーマへ</button><button class="btn sub" id="toMine">自分の記録を見る</button></div>
+      <p class="muted">自分の録音を聞いて、「${PARTS.map(p => p[0]).join('・')}」がはっきりしているか確認しましょう。先生のコメントは「自分の記録」に出ます。</p>
+      <div class="inline"><button class="btn" id="next">次のテーマへ</button><button class="btn sub" id="toMine">自分の記録を見る</button>
+      ${r && r.moNghe ? '<button class="btn sub" id="toPeers">友だちの録音を聞く</button>' : ''}</div>
     </div>`;
     fixDur(app);
     $('#next').onclick = async () => { S.done = null; S.phase = ''; await hsPoll(); };
     $('#toMine').onclick = () => { S.done = null; hsTab('mine'); };
+    const tp = $('#toPeers'); if (tp) tp.onclick = () => { S.done = null; hsTab('peers'); };
   } else if (ph === 'broken' || ph === 'late') {
     app.innerHTML = `<div class="card">${themeHtml(b)}
       <div class="msg ng">${ph === 'broken'
@@ -622,21 +803,109 @@ async function hsUpload(blob, giay, baiId) {
   hsPoll().then(() => { if (S.done && S.done.ok && S.st) S.st.bai = null; });
 }
 
+/* --- みんなの録音 (nghe chéo, 10/12) --- */
+const P = { list: [], deSo: '', chua: false };
+async function hsPeers(keep) {
+  if (!keep) app.innerHTML = `<div class="card"><p class="muted">読み込み中…</p></div>`;
+  let r;
+  try { r = await api('dsBaiBan', hsCred()); }
+  catch (e) { app.innerHTML = `<div class="card"><div class="msg ng">${esc(e.message)}</div></div>`; return; }
+  if (r.dong) {
+    app.innerHTML = `<div class="card"><h2>みんなの録音</h2><p>今は、友だちの録音を聞くことができません。先生が「聞き合い」を始めると、ここに録音が出ます。</p></div>`;
+    if (S.st) { S.st.moNghe = false; hsTabsRefresh(); }
+    return;
+  }
+  P.list = r.bai;
+  const themes = [...new Set(r.bai.map(b => b.deSo))].sort((a, b) => a - b);
+  if (P.deSo && !themes.includes(Number(P.deSo))) P.deSo = '';
+  app.innerHTML = `<div class="card"><h2>みんなの録音</h2>
+    <p class="muted">${r.ngay ? `この${r.ngay}日間に` : ''}友だちが提出した録音です。聞いて、「よかったところ」と「直すところ」を書きましょう。（あなたが書いたコメント：<b>${r.toiDaViet}</b>）</p>
+    <div class="inline">
+      <label class="f" style="margin:0">テーマ<select id="pDe"><option value="">すべて</option>${themes.map(n => `<option value="${n}" ${String(n) === String(P.deSo) ? 'selected' : ''}>テーマ ${n}</option>`).join('')}</select></label>
+      <label><input type="checkbox" id="pChua" ${P.chua ? 'checked' : ''}> まだコメントしていない録音だけ</label>
+      <button class="btn sm sub" id="rf">更新</button>
+    </div></div>
+    <div id="plist"></div>`;
+  $('#pDe').onchange = () => { P.deSo = $('#pDe').value; peerList(); };
+  $('#pChua').onchange = () => { P.chua = $('#pChua').checked; peerList(); };
+  $('#rf').onclick = () => hsPeers();
+  peerList();
+}
+function peerList() {
+  const box = $('#plist'); if (!box) return;
+  const ds = P.list.filter(b => (!P.deSo || String(b.deSo) === String(P.deSo)) && (!P.chua || !b.daNX));
+  box.innerHTML = ds.length ? '' : '<div class="card muted">録音がありません。</div>';
+  ds.forEach(b => {
+    const it = document.createElement('div');
+    it.className = 'item';
+    it.innerHTML = `<div class="head"><div><span class="t">${esc(b.hs)}</span>
+        ${b.daNX ? '<span class="badge g">コメント済み</span>' : ''}
+        <div class="muted">テーマ ${b.deSo}・${mmss(b.giay)}・${new Date(b.nopLuc).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}・コメント ${b.soNX}</div></div><span class="muted">▼</span></div>
+      <div class="body hide"></div>`;
+    it.querySelector('.head').onclick = () => togglePeer(it, b);
+    box.appendChild(it);
+  });
+}
+async function togglePeer(it, b) {
+  const body = it.querySelector('.body');
+  if (!body.classList.contains('hide')) { body.classList.add('hide'); return; }
+  body.classList.remove('hide');
+  setType(b.de);
+  body.innerHTML = `<p class="muted">テーマ ${b.deSo}：${esc(b.de)}</p><p class="muted">録音を読み込み中…</p>`;
+  try {
+    const [au, nx] = await Promise.all([api('nghe', Object.assign({ baiId: b.id }, hsCred())), api('dsNhanXetBan', Object.assign({ baiId: b.id }, hsCred()))]);
+    setType(b.de);
+    const mine = nx.nx.find(n => n.nguoi === hsCred().ten);
+    body.innerHTML = `<p class="muted">テーマ ${b.deSo}：${esc(b.de)}</p>
+      <audio controls preload="metadata" src="${b64ToUrl(au.b64, au.mime)}"></audio>
+      <div class="form">
+        <b>コメントを書く</b>
+        ${critForm('p', mine && mine.tc)}
+        <div class="ts"><b>よかったところ</b> <button type="button" class="btn sm sub" data-ts="tot">⏱ 今の時間を入れる</button></div>
+        <textarea data-f="tot" placeholder="例：[1:20] ${esc(PARTS[1][0])}の中心文がはっきりしていて、わかりやすかったです。">${esc(mine ? mine.tot : '')}</textarea>
+        <div class="ts"><b>直すところ（1つ）と直し方</b> <button type="button" class="btn sm sub" data-ts="sua">⏱ 今の時間を入れる</button></div>
+        <textarea data-f="sua" placeholder="例：[3:40] 「しかし」のあとに例があると、もっと伝わりやすくなると思います。">${esc(mine ? mine.sua : '')}</textarea>
+        <div style="margin-top:8px"><button class="btn" data-send>${mine ? 'コメントを直して送る' : '送信'}</button> <span class="muted" data-st></span></div>
+      </div>
+      <div style="margin-top:10px"><b>コメント</b><div data-list>${nx.nx.length ? nx.nx.map(n => nxHtml(n)).join('') : '<p class="muted">まだありません。</p>'}</div></div>`;
+    fixDur(body);
+    const audio = body.querySelector('audio');
+    wireCrit(body);
+    body.querySelectorAll('[data-ts]').forEach(btn => btn.onclick = () => insertTime(body.querySelector(`[data-f="${btn.dataset.ts}"]`), audio));
+    const send = body.querySelector('[data-send]');
+    send.onclick = async () => {
+      const tot = body.querySelector('[data-f="tot"]').value.trim(), sua = body.querySelector('[data-f="sua"]').value.trim();
+      if (!tot && !sua) { body.querySelector('[data-st]').textContent = 'コメントを書いてください。'; return; }
+      send.disabled = true; body.querySelector('[data-st]').textContent = '送信中…';
+      try {
+        await api('guiNhanXetBan', Object.assign({ baiId: b.id, tc: readCrit(body), tot, sua }, hsCred()));
+        b.daNX = true;
+        body.querySelector('[data-st]').textContent = '送信しました。';
+        try { const n2 = await api('dsNhanXetBan', Object.assign({ baiId: b.id }, hsCred())); setType(b.de); body.querySelector('[data-list]').innerHTML = n2.nx.map(n => nxHtml(n)).join(''); } catch (e) {}
+        const head = it.querySelector('.head .t');
+        if (head && !it.querySelector('.badge.g')) head.insertAdjacentHTML('afterend', '<span class="badge g">コメント済み</span>');
+      } catch (e) { body.querySelector('[data-st]').textContent = e.message; }
+      send.disabled = false;
+    };
+  } catch (e) { body.innerHTML = `<div class="msg ng">${esc(e.message)}</div>`; }
+}
+
 /* --- 自分の記録 --- */
 async function hsMine() {
   app.innerHTML = `<div class="card"><p class="muted">読み込み中…</p></div>`;
   let r;
   try { r = await api('baiCuaToi', hsCred()); }
   catch (e) { app.innerHTML = `<div class="card"><div class="msg ng">${esc(e.message)}</div></div>`; return; }
-  app.innerHTML = `<div class="card"><h2>自分の記録</h2><p class="muted">提出したスピーチ（${r.bai.length}回）と、先生からのコメントです。</p></div><div id="mlist"></div>`;
+  app.innerHTML = `<div class="card"><h2>自分の記録</h2><p class="muted">提出したスピーチ（${r.bai.length}回）と、先生・友だちからのコメントです。</p></div><div id="mlist"></div>`;
   const box = $('#mlist');
   if (!r.bai.length) box.innerHTML = '<div class="card muted">まだ提出した録音がありません。</div>';
   r.bai.forEach(b => {
-    const gv = b.nx[0];
+    const gv = b.nx.find(n => n.vai === 'gv');
+    const ban = b.nx.filter(n => n.vai === 'hs');
     const it = document.createElement('div');
     it.className = 'item';
     it.innerHTML = `<div class="head"><div><span class="t">${b.lan}回目</span>　テーマ ${b.deSo}
-        ${gv ? `<span class="badge">先生${gv.diem ? '：' + esc(gv.diem) : 'のコメントあり'}</span>` : ''}
+        ${gv ? `<span class="badge">先生${gv.diem ? '：' + esc(gv.diem) : 'のコメントあり'}</span>` : ''}${ban.length ? `<span class="badge b">友だち ${ban.length}</span>` : ''}
         <div class="muted">${mmss(b.giay)}・${new Date(b.nopLuc).toLocaleString('ja-JP')}</div></div><span class="muted">▼</span></div>
       <div class="body hide"></div>`;
     it.querySelector('.head').onclick = async () => {
@@ -646,8 +915,10 @@ async function hsMine() {
       body.innerHTML = `<p class="muted">${esc(b.de)}</p><p class="muted">録音を読み込み中…</p>`;
       let src = '';
       try { const au = await api('nghe', Object.assign({ baiId: b.id }, hsCred())); src = b64ToUrl(au.b64, au.mime); } catch (e) {}
+      setType(b.de);
       body.innerHTML = `<p class="muted">${esc(b.de)}</p>${src ? `<audio controls src="${src}"></audio>` : ''}
-        ${gv ? nxHtml(gv) : '<p class="muted">まだ先生のコメントはありません。</p>'}`;
+        ${gv ? nxHtml(gv) : '<p class="muted">まだ先生のコメントはありません。</p>'}
+        ${ban.map(n => nxHtml(n)).join('')}`;
       fixDur(body);
     };
     box.appendChild(it);
@@ -673,13 +944,13 @@ async function gvLoad() {
 }
 function gvStatus(b) {
   if (!b) return { t: '', c: '' };
-  const prepEnd = b.nhanDe + b.prepS * 1000;
+  const e = effS(b);
   if (b.trangThai === 'dang-noi') {
-    const st = b.batDauNoi || prepEnd;
+    const st = b.batDauNoi || (b.nhanDe + b.prepS * 1000);
     return now() < st + b.speakS * 1000 + 60000 ? { t: 'đang nói · đề ' + b.deSo, c: 'y' } : { t: 'bỏ dở · đề ' + b.deSo, c: '' };
   }
-  if (now() < prepEnd) return { t: `chuẩn bị · đề ${b.deSo} (còn ${mmss((prepEnd - now()) / 1000)})`, c: 'b' };
-  if (now() < prepEnd + b.speakS * 1000) return { t: 'đến giờ nói · đề ' + b.deSo, c: 'y' };
+  if (e < b.prepS) return { t: `chuẩn bị · đề ${b.deSo} (còn ${mmss(b.prepS - e)})${b.dungLuc ? ' · ⏸ tạm dừng' : ''}`, c: 'b' };
+  if (e < b.prepS + b.speakS) return { t: 'đến giờ nói · đề ' + b.deSo, c: 'y' };
   return { t: 'bốc đề nhưng chưa nộp · đề ' + b.deSo, c: '' };
 }
 const ngay = ms => ms ? new Date(ms).toLocaleString('vi-VN', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
@@ -697,14 +968,23 @@ function gvWatchDraw() {
   const tongNop = d.bang.reduce((s, x) => s + x.nop, 0), tongCham = d.bang.reduce((s, x) => s + x.chuaCham, 0);
   box.innerHTML = `<h2>Tình hình tự luyện</h2>
     <div class="muted">Đang mở ${d.tong} đề · chuẩn bị ${mmss(cd.prepS)} · nói ${mmss(cd.speakS)} · tổng ${tongNop} bài đã nộp · <b>${tongCham}</b> bài chưa chấm</div>
-    <table class="st" style="margin-top:10px"><thead><tr><th>Học sinh</th><th>Đã nộp</th><th>Bỏ đề</th><th>Chưa chấm</th><th>Vòng hiện tại</th><th>Đang làm</th><th>Lần cuối</th><th></th></tr></thead>
+    <div class="ctlrow">
+      <b>Nghe chéo:</b> ${cd.moNghe ? `<span class="badge g">đang mở</span> <span class="muted">(bài nộp trong ${cd.ngayNghe ? cd.ngayNghe + ' ngày gần đây' : 'mọi thời gian'})</span>` : '<span class="badge">đang đóng</span>'}
+      <button class="btn sm ${cd.moNghe ? 'sub' : ''}" id="tNghe">${cd.moNghe ? 'Đóng nghe chéo' : 'Mở nghe chéo'}</button>
+      <span style="margin-left:14px"><b>HS tự dừng / làm lại:</b> ${cd.choPhep ? '<span class="badge g">cho phép</span>' : '<span class="badge">không</span>'}</span>
+      <button class="btn sm sub" id="tChoPhep">${cd.choPhep ? 'Tắt' : 'Cho phép'}</button>
+    </div>
+    <table class="st" style="margin-top:10px"><thead><tr><th>Học sinh</th><th>Đã nộp</th><th>Bỏ đề</th><th>Chưa chấm</th><th>Nghe chéo đã viết</th><th>Vòng hiện tại</th><th>Đang làm</th><th>Lần cuối</th><th></th></tr></thead>
     <tbody>${d.bang.map((x, i) => `<tr><td>${esc(x.hs)}</td><td>${x.nop}</td><td>${x.bo || ''}</td>
-      <td>${x.chuaCham ? `<b>${x.chuaCham}</b>` : ''}</td>
+      <td>${x.chuaCham ? `<b>${x.chuaCham}</b>` : ''}</td><td>${x.ncViet || ''}</td>
       <td class="muted">vòng ${x.vong}: còn ${x.conLai}/${d.tong}</td>
       <td data-st="${i}"></td><td class="muted">${ngay(x.cuoi)}</td>
       <td>${x.nop ? `<button class="btn sm sub" data-hs="${esc(x.hs)}">Chấm →</button>` : ''}</td></tr>`).join('')}</tbody></table>
     <p class="muted">"Vòng": mỗi em bốc lần lượt hết các đề đang mở rồi mới sang vòng mới; "còn" là số đề em chưa gặp trong vòng này. Bảng tự cập nhật mỗi 15 giây.</p>`;
   box.querySelectorAll('[data-hs]').forEach(btn => btn.onclick = () => { T.hs = btn.dataset.hs; T.chuaCham = false; gvTab('grade'); });
+  const dat = async (muc, mo) => { try { await api('gvDatMuc', Object.assign({ muc, mo }, gvCred())); await gvLoad(); gvWatchDraw(); } catch (e) { alert(e.message); } };
+  $('#tNghe').onclick = () => dat('Mở nghe chéo', !cd.moNghe);
+  $('#tChoPhep').onclick = () => dat('Cho phép dừng / làm lại', !cd.choPhep);
   gvWatchTick();
 }
 function gvWatchTick() {
@@ -752,9 +1032,11 @@ async function gvOpen(it, b) {
   try {
     const [au, nx] = await Promise.all([api('nghe', Object.assign({ baiId: b.id }, gvCred())), api('gvNhanXet', Object.assign({ baiId: b.id }, gvCred()))]);
     const g = nx.nx || {};
+    const ban = nx.ban || [];
+    setType(b.de);
     body.innerHTML = `<p class="muted">Đề ${b.deSo}: ${esc(b.de)}</p>
       <audio controls preload="metadata" src="${b64ToUrl(au.b64, au.mime)}"></audio>
-      <div class="gform">
+      <div class="grid2"><div class="gform">
         ${critForm('g', g.tc)}
         <label class="f">Điểm (ghi tự do, ví dụ 8/10)<input data-f="diem" value="${esc(g.diem || '')}" style="max-width:200px"></label>
         <div class="ts"><b>よかったところ</b> <button type="button" class="btn sm sub" data-ts="tot">⏱ chèn thời điểm</button></div>
@@ -764,7 +1046,8 @@ async function gvOpen(it, b) {
         <div class="ts"><b>Chữa câu</b> (mỗi dòng: câu em nói → câu đúng) <button type="button" class="btn sm sub" data-ts="chua">⏱ chèn thời điểm</button></div>
         <textarea data-f="chua" style="min-height:110px" placeholder="[1:05] 勉強より練習を優先するのもいい → 勉強より練習を優先してもいい">${esc(g.chua || '')}</textarea>
         <div style="margin-top:8px"><button class="btn" data-save>Lưu</button> <span class="muted" data-st></span></div>
-      </div>`;
+      </div>
+      <div><b>Nhận xét của bạn (${ban.length})</b>${ban.length ? ban.map(n => nxHtml(n, false)).join('') : '<p class="muted">Chưa có.</p>'}</div></div>`;
     fixDur(body);
     const audio = body.querySelector('audio');
     wireCrit(body);
@@ -803,6 +1086,10 @@ async function gvSet() {
       ${groups.map(g => `<button class="btn sm sub" data-grp="${esc(g)}">Chỉ nhóm: ${esc(g)}</button>`).join('')}
     </div>
     <div class="topics">${groups.map(g => `<h4>${esc(g)}</h4>` + d.de.filter(x => x.nhom === g).map(x => `<label><input type="checkbox" value="${x.so}" ${mo.has(x.so) ? 'checked' : ''}> <span><b>${x.so}.</b> ${esc(x.de)}</span></label>`).join('')).join('')}</div>
+    <p style="margin:14px 0 4px"><b>Dừng / làm lại và nghe chéo</b></p>
+    <div class="inline" style="margin-bottom:4px"><label><input type="checkbox" id="sChoPhep" ${cd.choPhep ? 'checked' : ''}> Cho học sinh <b>tự tạm dừng / làm lại</b> khi đang chuẩn bị và khi đang nói</label></div>
+    <div class="inline"><label><input type="checkbox" id="sMoNghe" ${cd.moNghe ? 'checked' : ''}> <b>Mở nghe chéo</b>: học sinh thấy tab "みんなの録音", nghe và nhận xét bài của bạn</label>
+      <label class="f" style="margin:0;flex-direction:row;align-items:center;gap:6px">chỉ bài nộp trong <input id="sNgay" type="number" min="0" step="1" value="${cd.ngayNghe}" style="width:70px"> ngày gần đây (0 = tất cả)</label></div>
     <div style="margin-top:12px" class="inline"><button class="btn" id="sSave">Lưu cài đặt</button><span class="muted" id="sMsg"></span></div>
     <p class="muted">Thay đổi áp dụng cho các lần bốc đề <b>sau khi lưu</b>; bài học sinh đang làm giữ nguyên thời gian cũ. Muốn thêm hay sửa đề, sửa trong trang tính "Đề" của Google Sheet.</p>
   </div>`;
@@ -818,7 +1105,8 @@ async function gvSet() {
     if (!ds.length) return $('#sMsg').textContent = 'Chưa chọn đề nào.';
     $('#sSave').disabled = true; $('#sMsg').textContent = 'Đang lưu…';
     try {
-      await api('gvLuuCaiDat', Object.assign({ prepPhut: Number($('#sPrep').value), noiPhut: Number($('#sSpeak').value), ds }, gvCred()));
+      await api('gvLuuCaiDat', Object.assign({ prepPhut: Number($('#sPrep').value), noiPhut: Number($('#sSpeak').value), ds,
+        choPhep: $('#sChoPhep').checked, moNghe: $('#sMoNghe').checked, ngayNghe: Number($('#sNgay').value) }, gvCred()));
       $('#sMsg').textContent = `Đã lưu ✓ (${ds.length} đề)`;
     } catch (e) { $('#sMsg').textContent = e.message; }
     $('#sSave').disabled = false;
