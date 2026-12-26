@@ -136,7 +136,7 @@ details.khung .kc{margin:4px 0 2px;font-size:12px;color:var(--brown)}
 <script>
 /* ─────────────────────────── CÀI ĐẶT ───────────────────────────
    Dán link /exec của Apps Script vào giữa hai dấu nháy dưới đây. */
-const API_URL = 'https://script.google.com/macros/s/AKfycbxeFf3lkgIGNmVuG_76FpYyXrb-hGhXWUQnrcBCxu9cadSvZT2pr_hG3wNn4Bq9g9xn/exec';
+const API_URL = 'DAN_LINK_EXEC_VAO_DAY';
 // Tên khóa lưu đăng nhập — khác trang ghi âm trên lớp để hai trang không đè lên nhau
 const KEY_HS = 'spk_tl_hs', KEY_GV = 'spk_tl_gv';
 /* ─────────────────────────────────────────────────────────────── */
@@ -555,7 +555,7 @@ function mapHtml(tot) {
 }
 function themeHtml(b) {
   const t = setType(b.de);
-  return `<div class="muted">${b.lan ? b.lan + '回目　｜　' : ''}${esc(t.ten)}</div>
+  return `<div class="muted">${b.lan ? b.lan + '回目' : ''}</div>
     <div class="theme"><span class="theme-no">テーマ ${b.deSo}</span><br>${esc(b.de)}</div>`;
 }
 function leftHtml() {
@@ -579,8 +579,7 @@ function hsRender() {
     const el = recSecs();
     const c = $('#clk'); if (c) { c.textContent = mmss(el); c.className = 'clock' + (b.speakS - el < 30 ? ' hot' : b.speakS - el < 60 ? ' warn' : ''); }
     const f = $('#fill'); if (f) f.style.width = Math.min(100, el / b.speakS * 100) + '%';
-    const np = $('#nowpart'); if (np) np.textContent = 'いま：' + partAt(el);
-    const dl = $('#daolo'); if (dl) dl.textContent = daoLoAt(el);
+    const cl = $('#conLai'); if (cl) cl.textContent = 'のこり ' + mmss(Math.max(0, b.speakS - el)) + '　／　' + mmss(b.speakS);
     if (el >= b.speakS) hsFinish();
   }
   if (ph === 'prep' || ph === 'rec') hsCtl(ph, b);
@@ -653,7 +652,6 @@ function hsDraw(ph) {
       <div class="pausebox hide" id="pauseBox"></div>
       <p>キーワードだけ紙に書きましょう。準備が終わると、<b>自動で録音が始まります</b>（${mmss(b.speakS)}）。</p>
       <div class="ctl"><button class="btn sub" id="early">準備ができた → 今すぐ話し始める</button><span id="ctl" style="display:contents"></span></div>
-      ${khungHtml(b.speakS)}
     </div>
     <div class="card">${micTestHtml(true)}</div>`;
     $('#early').onclick = () => { if (confirm('準備を終わって、録音を始めますか？')) hsStart(); };
@@ -677,9 +675,8 @@ function hsDraw(ph) {
       <div class="clock" id="clk">0:00</div>
       <div class="pausebox hide" id="pauseBox"></div>
       <div class="meter"><i></i></div>
-      ${barHtml(b.speakS)}
-      <div class="nowpart" id="nowpart"></div>
-      <div class="daolo" id="daolo"></div>
+      <div class="bar"><div class="fill" id="fill"></div></div>
+      <div class="muted" id="conLai"></div>
       <div class="ctl"><button class="btn sub" id="endBtn">スピーチを終わる</button><span id="ctl" style="display:contents"></span></div>
     </div>`;
     $('#endBtn').onclick = () => { if (confirm('スピーチを終わって、提出しますか？')) hsFinish(); };
@@ -703,7 +700,7 @@ function hsDraw(ph) {
       ${d.bai ? themeHtml(d.bai) : ''}
       <div class="msg ok">提出しました（${mmss(d.giay)}）。おつかれさまでした！</div>
       ${d.url ? `<audio controls src="${d.url}"></audio>` : ''}
-      <p class="muted">自分の録音を聞いて、「${PARTS.map(p => p[0]).join('・')}」がはっきりしているか確認しましょう。先生のコメントは「自分の記録」に出ます。</p>
+      <p class="muted">自分の録音を聞いて、話の組み立てがはっきりしているか確認しましょう。先生のコメントは「自分の記録」に出ます。</p>
       <div class="inline"><button class="btn" id="next">次のテーマへ</button><button class="btn sub" id="toMine">自分の記録を見る</button>
       ${r && r.moNghe ? '<button class="btn sub" id="toPeers">友だちの録音を聞く</button>' : ''}</div>
     </div>`;
